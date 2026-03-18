@@ -1,0 +1,132 @@
+-- 1. Listar a data e a quantidade de vendas das 3 datas em que se teve mais vendas de produtos iniciados com as letras A, C e D para clientes de NOVA FRIBURGO, CORDEIRO e CANTAGALO. Só me interessam as datas com mais de 5 vendas vinculadas a ela.
+-- venda produto vendido produto cliente bairro cidade
+
+SELECT v.data_venda AS DATA_VENDA, COUNT(*) as qnt_vendas
+FROM venda v
+JOIN produto_vendido pv ON(pv.venda_id = v.id)
+JOIN cliente cl ON(v.cliente_id = cl.id)
+JOIN bairro b ON(cl.bairro_id = b.id)
+JOIN cidade c ON(b.cidade_id = c.id)
+JOIN produto p ON(pv.produto_id = p.id)
+WHERE SUBSTRING(p.descricao,1,1) IN ('A','C','D')
+AND c.nome IN ('NOVA FRIBURGO', 'CORDEIRO', 'CANTAGALO')
+GROUP BY v.data_venda HAVING qnt_vendas > 5
+ORDER BY qnt_vendas DESC
+LIMIT 3;
+
+-- 2. Listar apenas o nome dos 3 fornecedores que tiveram mais produtos do tipo MEDICAMENTOS vendidos em quantidade no ano de 2006 para clientes com nome composto. Não interessam fornecedores com quantidades abaixo de 500. Proibido usar funções de data.
+-- fornecedor produto tipo produto produto vendido venda cliente
+
+SELECT f.nome AS FORNECEDOR, SUM(pv.quantidade) AS QUANTIDADE
+FROM venda v
+JOIN produto_vendido pv ON(pv.venda_id = v.id)
+JOIN cliente cl ON(v.cliente_id = cl.id)
+JOIN produto p ON(pv.produto_id = p.id)
+JOIN fornecedor f ON(p.fornecedor_id = f.id)
+JOIN tipo_produto tp ON(p.tipo_produto_id = tp.id)
+WHERE SUBSTRING(v.data_venda,1,4) IN('2006')
+AND cl.nome LIKE ("% %")
+AND tp.descricao = "MEDICAMENTOS"
+GROUP BY f.id HAVING QUANTIDADE >= 500
+LIMIT 3;
+
+-- 3. Listar o valor total de vendas por mês/ano em forma de ranking.
+SELECT SUM(v.valor_total) AS total_vendas, CONCAT(SUBSTRING(v.data_venda,6,2),'/',SUBSTRING(v.data_venda,1,4)) as data
+FROM venda v 
+GROUP BY data
+ORDER BY total_vendas DESC;
+
+
+-- 4. Listar nome do vendedor e valor acumulado da comissão recebida para todas as vendas realizadas para clientes que NÃO sejam das cidades de ‘CARMO’ e ‘CORDEIRO’. Só interessam os vendedores que tenham recebido mais de 3000 de comissão. Proibido usar a cláusula IN.
+-- vendedor cliente venda bairro cidade 
+SELECT ve.nome as vendedor, SUM(v.valor_total * (ve.comissao_percentual / 100)) as valor_acumulado
+FROM venda v
+JOIN cliente cl ON(v.cliente_id = cl.id)
+JOIN vendedor ve ON(cl.vendedor_id = ve.id)
+JOIN bairro b ON(cl.bairro_id = b.id)
+JOIN cidade c ON(b.cidade_id = c.id)
+WHERE (c.nome <> 'carmo' or c.nome <> 'cordeiro')
+GROUP BY ve.nome HAVING valor_acumulado > 3000;
+
+
+
+-- 5. Listar o nome e o somatório das vendas dos 10 produtos mais vendidos para clientes vinculados ao vendedor PAULO ROBERTO, Só interessam produtos que acumularam vendas acima de 500.
+-- venda produtoVendido cliente vendedor produto
+SELECT p.descricao as nome_produto, SUM(pv.valor_total) as total_vendas
+FROM produto_vendido pv
+JOIN venda v ON(pv.venda_id = v.id)
+JOIN cliente c ON(v.cliente_id = c.id)
+JOIN vendedor ve ON(c.vendedor_id = ve.id)
+JOIN produto p ON(pv.produto_id = p.id)
+WHERE  ve.nome = "PAULO ROBERTO"
+GROUP BY p.id HAVING total_vendas >= 500
+LIMIT 10;
+
+-- 6. Listar apenas o nome dos 5 produtos que mais apareceram em vendas para as UFs SP, MG e RJ no ano de 2006. Não interessam produtos que apareceram menos de 10 vezes.
+-- produto fornecedor cidade uf produto vendido venda
+SELECT p.descricao as nome, COUNT(*) as quantidade
+FROM produto_vendido pv
+JOIN venda v ON(pv.venda_id = v.id)
+JOIN produto p ON(pv.produto_id = p.id)
+JOIN cliente c ON(v.cliente_id = c.id)
+JOIN bairro b ON(c.bairro_id = b.id)
+JOIN cidade ci ON(b.cidade_id = ci.id)
+JOIN uf uf ON(ci.uf_id = uf.id)
+WHERE uf.sigla IN ('RJ','MG','SP')
+AND SUBSTRING(v.data_venda,1,4) = 2006
+GROUP BY p.descricao 
+HAVING quantidade >= 10
+ORDER BY quantidade DESC
+LIMIT 5;
+
+-- 7. Listar o nome do cliente e o somatório do valor total das vendas dos 5 clientes que mais compraram produtos de fornecedores da UF SP. Não interessam clientes que tenham comprado um somatório inferior a 2000.
+-- cliente venda produoVendido produto fornecedor cidade uf
+SELECT c.nome as nome_cliente, SUM(v.valor_total) as total_vendas
+FROM produto_vendido pv
+JOIN produto p ON(pv.produto_id = p.id)
+JOIN fornecedor f ON(p.fornecedor_id = f.id)
+JOIN cidade ci ON(f.cidade_id = ci.id)
+JOIN uf uf ON(ci.uf_id = uf.id)
+JOIN venda v ON(pv.venda_id = v.id)
+JOIN cliente c ON(v.cliente_id = c.id)
+WHERE uf.sigla = 'SP'
+GROUP BY c.nome HAVING total_vendas >= 2000
+ORDER BY total_vendas DESC
+LIMIT 5;
+
+-- 8. Listar o valor total de vendas por uf para clientes de cidades cujo nome seja composto e termine com A ou O. Proibido usar a cláusula IN.
+-- cliente bairro cidade uf venda
+SELECT SUM(v.valor_total) as total_venda, uf.sigla
+FROM venda v
+JOIN cliente c ON(v.cliente_id = c.id)
+JOIN bairro b ON(c.bairro_id = b.id)
+JOIN cidade cid ON(b.cidade_id = cid.id)
+JOIN uf uf ON(cid.uf_id = uf.id)
+WHERE cid.nome LIKE ("% %")
+AND cid.nome LIKE ("%A") or cid.nome LIKE ("%O")
+GROUP BY uf.sigla;
+
+-- 9. Listar apenas o nome do fornecedor que teve mais produtos vendidos em valor no ano de 2006.
+-- fornecedor produto produtoVendido venda
+SELECT f.nome, SUM(pv.valor_total) as valor
+FROM produto_vendido pv
+JOIN venda v ON(pv.venda_id = v.id)
+JOIN produto p ON(pv.produto_id = p.id)
+JOIN fornecedor f ON(p.fornecedor_id = f.id)
+WHERE SUBSTRING(v.data_venda,1,4) = 2006
+GROUP BY f.nome ORDER BY SUM(pv.valor_total) DESC 
+LIMIT 1;
+
+-- 10. Listar apenas o nome do vendedor que mais vendeu produtos com estoque acima da média em 2006.
+-- vendedor cliente venda produtosVendidos produto
+SELECT v.nome, AVG(p.estoque) as media
+FROM vendedor v 
+JOIN cliente c ON (c.vendedor_id = v.id)
+JOIN venda ve ON(ve.cliente_id = c.id)
+JOIN produto_vendido pv ON (pv.venda_id = ve.id)
+JOIN produto p ON (pv.produto_id = p.id)
+WHERE SUBSTRING(ve.data_venda,1,4) = 2006
+AND media > p.estoque
+GROUP BY v.nome 
+ORDER BY COUNT(*)
+LIMIT 1;
